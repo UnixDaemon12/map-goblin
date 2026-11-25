@@ -1,0 +1,136 @@
+{{define "coverage"}}
+<section class="card" aria-labelledby="coverage">
+  <h2 id="coverage">Coverage</h2>
+  {{if not .StoreOpen}}<p class="banner unknown">The graph store is not open, so what the sources hold is unknown. Atlas's log says why.</p>{{end}}
+  {{if .Unknown}}<p class="banner unknown">No source has been read yet: what exists is unknown, not empty.</p>{{end}}
+  <table>
+    <thead><tr><th>Source</th><th>Type</th><th>State</th><th>Last good read</th><th>Items</th></tr></thead>
+    <tbody>
+    {{range .Coverage}}
+    <tr><td><a href="/source?id={{.ID}}">{{.ID}}</a></td><td>{{.Type}}</td>
+      <td><span class="chip {{.StateClass}}">{{.State}}</span>{{with .Parked}} ({{.}}){{end}}</td>
+      <td>{{if .LastGood}}{{.LastGood}}{{else}}<span class="muted">never</span>{{end}}</td>
+      <td>{{if .Known}}{{.Items}}{{else}}<span class="muted">unknown</span>{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{define "sourcehead"}}<span class="chip {{.StateClass}}">{{.State}}</span>{{end}}
+{{define "secrets"}}{{range .}}<span class="chip {{if .Set}}ok{{else}}unknown{{end}}">{{.Title}}: {{if .Set}}set{{else}}not set{{end}}</span> {{end}}{{end}}
+{{define "testresult"}}{{with .}}
+<section class="card" aria-labelledby="testresult">
+  <h2 id="testresult">Test</h2>
+  {{if eq .Outcome "probe"}}
+    <p class="muted small">Atlas sent no secret: it only read what the server offers.{{if .ProbeTyped}} The secret you typed was not used or kept: type it again for the next test.{{end}}</p>
+    {{with .ProbeTLS}}<p>The server offered a certificate with this SHA-256 fingerprint:</p><p><code>{{.}}</code></p>
+    <p class="muted small">Compare it with the server's own (on Proxmox: the SHA-256 line of <code>pvenode cert info</code>, in the same form). Only if they match, paste it into Fingerprint, type the secret, and test again.</p>{{end}}
+    {{with .ProbeHostKeyPrint}}<p>The host offered this SSH host key:</p><p><code>{{.}}</code></p>{{end}}
+    {{with .ProbeHostKeyLine}}<p><code>{{.}}</code></p>
+    <p class="muted small">Compare it with <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the host. Only if they match, paste it into Host key.</p>{{end}}
+  {{else}}
+    <p class="banner {{if .OK}}ok{{else}}fail{{end}}">{{.Text}} <span class="muted small">({{.Outcome}})</span></p>
+    {{with .Identity}}<p>Identity: <code>{{.}}</code></p>{{end}}
+    {{if .Members}}<p>Nodes: {{.Members}}</p>{{end}}
+    {{if .Facets}}<p>Things one read records: {{.Facets}}</p>{{end}}
+    {{range .Codes}}<p class="chip warn">{{.}}</p>{{end}}
+    {{with .Privileges}}<p>The token holds these beyond VM.Audit, Sys.Audit and Datastore.Audit:</p>
+    <ul>{{range .}}<li><code>{{.}}</code></li>{{end}}</ul>
+    <p class="muted small">On a node, as root: <code>pveum acl list</code> shows which role grants each on that path; remove it with <code>pveum acl delete &lt;path&gt; --tokens '{{if $.TokenID}}{{$.TokenID}}{{else}}user@realm!name{{end}}' --roles &lt;role&gt;</code>. A token made with <code>--privsep 0</code> holds all of its user's privileges: make a new one with <code>--privsep 1</code> instead.</p>{{end}}
+    <p class="muted small">Secrets sent: {{if eq .Decision "saved"}}the saved ones, to the saved address{{else if eq .Decision "rebind"}}the saved ones, to this address (password given){{else}}only the ones typed here{{end}}.</p>
+  {{end}}
+</section>
+{{end}}{{end}}
+{{define "sourceform"}}
+<form method="post" action="/sources/save" class="sourceform">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{with .Form}}
+  {{with .ID}}<input type="hidden" name="id" value="{{.}}">{{end}}
+  <input type="hidden" name="type" value="{{.Type}}">
+  <input type="hidden" name="transport" value="{{.Transport}}">
+  {{if .Env}}
+  <p class="muted">This source is managed by the environment (ATLAS_{{if eq .Type "proxmox"}}PROXMOX{{else}}DOCKER{{end}}_*). Change it there and restart Atlas.</p>
+  <button type="submit" formaction="/sources/test">Test</button>
+  {{else}}
+  <label for="label">Label <span class="muted">(optional, for you)</span></label>
+  <input id="label" name="label" type="text" maxlength="64" value="{{.Label}}">
+  <label for="address">Address</label>
+  <input id="address" name="address" type="text" {{if not .ID}}required {{end}}maxlength="300" autocomplete="off" value="{{.Address}}"
+    placeholder="{{if .AddressHidden}}Leave empty to keep the saved address{{else if .KeepAddress}}Leave empty to keep the saved unix socket{{else if eq .Variant "proxmox"}}https://pve.example.net:8006{{else if eq .Variant "docker-ssh"}}ssh://docker1.example.net:22{{else if eq .Variant "docker-proxy"}}http://socket-proxy:2375 (with plain HTTP below), unix:///run/docker-proxy.sock or https://proxy.example.net:2376{{else}}https://docker1.example.net:8486{{end}}">
+  <p class="muted small">Scheme, host and port only: no path.{{if .ID}} Leave it empty to keep the saved address.{{end}}</p>
+  {{if .AddressHidden}}<p class="muted small">The saved address is not shown: it holds a secret. Type a new address without it, or leave the field empty to keep it.</p>{{end}}
+  {{if eq .Variant "proxmox"}}
+  <p class="muted small">First Test with Fingerprint and API token secret empty: Atlas reads the fingerprint and sends nothing. Then paste the fingerprint, type the secret and test again.</p>
+  <label for="user">API token ID</label>
+  <input id="user" name="user" type="text" maxlength="128" autocomplete="off" value="{{.User}}" placeholder="atlas@pve!atlas">
+  {{else if eq .Variant "docker-ssh"}}
+  <label for="user">SSH user</label>
+  <input id="user" name="user" type="text" maxlength="32" autocomplete="off" value="{{.User}}" placeholder="atlas">
+  <label for="sshfrom">Only from this address <span class="muted">(optional: Atlas's own address or prefix)</span></label>
+  <input id="sshfrom" name="sshfrom" type="text" maxlength="64" autocomplete="off" value="{{.SSHFrom}}">
+  {{end}}
+  {{if ne .Variant "docker-proxy"}}
+  <label for="pin">{{if eq .Variant "docker-ssh"}}Host key{{else}}Fingerprint (SHA-256 of the certificate){{end}} <span class="muted">(leave empty and Test to read it)</span></label>
+  <input id="pin" name="pin" type="text" maxlength="600" autocomplete="off" value="{{.Pin}}">
+  {{else}}
+  <label for="pin">Fingerprint (SHA-256 of the proxy's certificate) <span class="muted">(https only; leave empty and Test to read it)</span></label>
+  <input id="pin" name="pin" type="text" maxlength="100" autocomplete="off" value="{{.Pin}}">
+  <label for="certpem">Client certificate <span class="muted">(PEM, optional, https only)</span></label>
+  <textarea id="certpem" name="certpem" rows="4">{{.CertPEM}}</textarea>
+  <label><input type="checkbox" name="allowplainhttp" value="1" {{if .AllowPlainHTTP}}checked{{end}}> Plain HTTP to a Compose service name on Atlas's own network</label>
+  <label><input type="checkbox" name="allowbroad" value="1" {{if .AllowBroad}}checked{{end}}> Read through a proxy that allows more than Atlas reads (needs your password)</label>
+  {{end}}
+  {{range .Typed}}
+  <label for="sec-{{.Name}}">{{.Title}} <span class="muted">({{if .Set}}set: leave empty to keep it{{else}}not set{{end}})</span></label>
+  {{if eq .Name "client-key"}}<textarea id="sec-{{.Name}}" name="{{.Name}}" rows="4" autocomplete="off" spellcheck="false"></textarea>
+  {{else}}<input id="sec-{{.Name}}" name="{{.Name}}" type="password" autocomplete="off" maxlength="300">{{end}}
+  {{end}}
+  {{if eq .Variant "docker-ssh"}}<p class="muted small">Atlas makes the SSH key itself when you save, and shows the line to put on the host.</p>{{end}}
+  <label for="interval">Read every <span class="muted">(seconds, 60 to 3600; empty: 300)</span></label>
+  <input id="interval" name="interval" type="text" inputmode="numeric" maxlength="5" value="{{.Interval}}">
+  <label for="password">Your Atlas password <span class="muted">(needed to add a source or change a credential, address, fingerprint or key)</span></label>
+  <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024">
+  <div class="actions">
+    <button type="submit" formaction="/sources/test" class="ghost">Test</button>
+    <button type="submit">Save</button>
+  </div>
+  {{end}}
+  {{end}}
+</form>
+{{end}}
+{{define "setuphelp"}}{{with .Form}}
+{{if .SetupCommands}}<section class="card" aria-labelledby="pvehelp">
+  <h2 id="pvehelp">Set up a read-only token on Proxmox</h2>
+  <p>On one node, as root. The role holds only VM.Audit, Sys.Audit and Datastore.Audit; Atlas refuses a token that holds more.</p>
+  <pre><code>{{range .SetupCommands}}{{.}}
+{{end}}</code></pre>
+  <p class="muted small">The token command prints the secret once: paste it into API token secret. Then compare the fingerprint with <code>pvenode cert info</code>.</p>
+</section>{{end}}
+{{if .ProxyPaths}}<section class="card" aria-labelledby="proxyhelp">
+  <h2 id="proxyhelp">The proxy Atlas reads through</h2>
+  <p>Run a read-only Docker socket proxy beside Atlas on an internal Compose network. It must answer GET only, and only these paths:</p>
+  <ul>{{range .ProxyPaths}}<li><code>{{.}}</code></li>{{end}}</ul>
+  <p>On Atlas's own host, this HAProxy sidecar does exactly that. Save it as <code>haproxy.cfg</code> beside your Compose file:</p>
+  <pre><code>{{.ProxyConfig}}</code></pre>
+  <p>and add it to Atlas's Compose file:</p>
+  <pre><code>{{.ProxyCompose}}</code></pre>
+  <p class="muted small">Then use the address <code>http://socket-proxy:2375</code> with plain HTTP ticked: the network is internal, so nothing else reaches it.</p>
+  <p class="muted small">Atlas checks it at every test and start: a proxy that lets requests change the engine is refused; one that allows more than these paths (for example a <code>CONTAINERS=1</code> socket proxy) is refused unless you allow it with your password.</p>
+</section>{{end}}
+{{if eq .Variant "docker-ssh"}}<section class="card" aria-labelledby="sshhelp">
+  <h2 id="sshhelp">Read Docker over SSH</h2>
+  <ol>
+    <li>Make a user on the host that may run docker (the docker group).</li>
+    <li>Enter the address and user, leave Host key empty, and Test: Atlas shows the host key the host offers. Compare it on the host, then paste it.</li>
+    <li>Save with your password: Atlas makes a key and shows its authorized_keys line. Put that line in the user's <code>~/.ssh/authorized_keys</code>. It can run one fixed read-only command and nothing else.</li>
+    <li>Test again. Once a test reads the host, Atlas reads it every 5 minutes. Until the line is in place, the source shows that the key was refused; that is expected.</li>
+  </ol>
+</section>{{end}}
+{{if eq .Variant "docker-exporter"}}<section class="card" aria-labelledby="exphelp">
+  <h2 id="exphelp">Read Docker through the exporter</h2>
+  <p>On the Docker host, from a copy of Atlas's repository, as a user that may run docker:</p>
+  <pre><code>{{range .ExporterSetup}}{{.}}
+{{end}}</code></pre>
+  <p class="muted small">Use the host's own address for ATLAS_EXPORTER_BIND, and let only Atlas reach port 8486 (Docker's published ports pass host firewalls such as ufw: filter on the network or in DOCKER-USER). The exporter makes its certificate on first start and logs its fingerprint. Then enter <code>https://&lt;host&gt;:8486</code> here, paste the token, leave Fingerprint empty and Test: compare the fingerprint Atlas shows with the logged one, paste it, type the token again, and save.</p>
+</section>{{end}}
+{{end}}{{end}}

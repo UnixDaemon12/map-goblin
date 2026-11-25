@@ -1,0 +1,22 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Add a source</h1></div></header>
+{{if not .Data.Available}}
+<p class="empty">Sources are unavailable: set ATLAS_MASTER_KEY_FILE first, so Atlas can keep their credentials sealed.</p>
+{{else if not .Data.Form}}
+<section class="card"><h2>What should Atlas read?</h2>
+<ul>{{range .Data.Variants}}<li><a href="/sources/new?type={{.Key}}">{{.Title}}</a></li>{{end}}</ul>
+</section>
+{{else}}
+<div class="grid">
+<section class="card" aria-labelledby="formhead">
+  <h2 id="formhead">{{.Data.Form.Title}}</h2>
+  {{template "sourceform" (formCtx .CSRF .Data.Form)}}
+  <p class="muted small">Secrets are never shown again once typed. Test sends them only where this form says.</p>
+</section>
+<div>
+{{template "testresult" .Data.Test}}
+{{template "setuphelp" (formCtx .CSRF .Data.Form)}}
+</div>
+</div>
+{{end}}
+{{end}}

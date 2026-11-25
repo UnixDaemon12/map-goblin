@@ -1,0 +1,29 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Sources</h1><p class="muted">What Atlas reads, and how each read went.</p></div>
+{{if .Data.Available}}<div><a class="buttonlink" href="/sources/new">Add a source</a></div>{{end}}</header>
+{{with .Data}}
+{{if not .Available}}
+<p class="empty">Sources are unavailable: set ATLAS_MASTER_KEY_FILE first, so Atlas can keep their credentials sealed.</p>
+{{else if not .Rows}}
+<p class="empty">No sources are set up yet. <a href="/sources/new">Add a source</a>.</p>
+{{else}}
+<table>
+  <thead><tr><th>Source</th><th>Type</th><th>Address</th><th>State</th><th>Last good read</th><th>Items (live, stale, missing)</th><th>Secrets</th><th>Needs you</th></tr></thead>
+  <tbody>
+  {{range .Rows}}
+  <tr>
+    <td><a href="/source?id={{.ID}}">{{.ID}}</a>{{with .Label}}<br><span class="muted small">{{.}}</span>{{end}}{{if .Env}}<br><span class="muted small">managed by environment</span>{{end}}</td>
+    <td>{{.Type}} ({{.Transport}})</td>
+    <td><code>{{.Address}}</code></td>
+    <td><span class="chip {{.StateClass}}">{{.State}}</span></td>
+    <td>{{if .LastGood}}{{.LastGood}}{{else}}<span class="muted">never</span>{{end}}</td>
+    <td>{{if .CountsKnown}}{{.Live}}, {{.Stale}}, {{.Missing}}{{else}}<span class="muted">unknown</span>{{end}}</td>
+    <td>{{template "secrets" .Secrets}}</td>
+    <td>{{if .Needs}}<a href="/needs">{{.Needs}}</a>{{else}}0{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,16 @@
+{{define "content"}}
+<section class="card auth">
+  <h1><img src="/static/icon.svg" alt="" width="28" height="28"> Welcome to Atlas</h1>
+  <p class="muted">Choose the admin password. The setup code is in the file setup-code in Atlas's data folder, which only Atlas's own user can read; on the server, atlas setup-code prints it. It is replaced 60 minutes after it was written, and it is never written to the log.</p>
+  <form method="post" action="/setup">
+    <input type="hidden" name="form" value="{{.Data}}">
+    <label for="code">Setup code</label>
+    <input id="code" name="code" autocomplete="off" required autofocus maxlength="64" spellcheck="false">
+    <label for="password">Password <span class="muted">(at least 12 characters; a few random words work well)</span></label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <label for="confirm">Same password again</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <button type="submit">Save and sign in</button>
+  </form>
+</section>
+{{end}}

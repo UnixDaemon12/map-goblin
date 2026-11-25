@@ -1,0 +1,12 @@
+{{define "content"}}
+<section class="card auth">
+  <h1><img src="/static/icon.svg" alt="" width="28" height="28"> Atlas</h1>
+  <p class="muted">Sign in to see what runs where, and what depends on it.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="form" value="{{.Data}}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus maxlength="1024">
+    <button type="submit">Sign in</button>
+  </form>
+</section>
+{{end}}

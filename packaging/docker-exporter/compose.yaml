@@ -1,0 +1,90 @@
+# Map Goblin Docker exporter: run one on each Docker host Atlas should map.
+# It lists containers (GET /containers/json?all=1) and nothing else, keeps
+# only the name, image (no digest), state, published ports, network names
+# and the two Compose labels, and serves them over HTTPS to holders of the
+# token. Env, commands, mounts, other labels and IDs never leave the host.
+#
+# Build from the repository root:
+#   docker compose -f packaging/docker-exporter/compose.yaml up -d --build
+#
+# The token goes in a file under secrets/ beside this file, never in this
+# file. Make it with umask 077, copy it for Atlas while you can still read
+# it, then give it to the container's user (65532):
+#   (umask 077; mkdir -p secrets; openssl rand -hex 32 > secrets/atlas_exporter_token)
+#   install -m 0600 secrets/atlas_exporter_token ./atlas-copy.token   # move this to Atlas, then delete it
+#   sudo chown 65532 secrets/atlas_exporter_token && sudo chmod 0400 secrets/atlas_exporter_token
+# The exporter refuses to start without it, and refuses a token file anyone
+# but its owner can read, or one shorter than 32 characters.
+#
+# On first start the exporter makes a self-signed certificate in the
+# exporter-data volume and logs its SHA-256 fingerprint; give that to Atlas
+# to pin:
+#   docker compose -f packaging/docker-exporter/compose.yaml logs exporter | grep fingerprint
+#
+# DOCKER_GID is the host's docker group id, so the non-root exporter can
+# open the socket. ATLAS_EXPORTER_BIND is this host's address that Atlas
+# connects to (required, so the port is never published on every address;
+# write an IPv6 address in brackets, such as [2001:db8::31]):
+#   DOCKER_GID=$(getent group docker | cut -d: -f3) ATLAS_EXPORTER_BIND=192.0.2.31 docker compose ... up -d
+
+services:
+  exporter:
+    build:
+      context: ../..
+      dockerfile: packaging/docker-exporter/Dockerfile
+    image: atlas-docker-exporter:local
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the host's docker group id}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Always set limits (product rule).
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    stop_grace_period: 15s
+    ports:
+      # Atlas connects here over HTTPS with the token, on the one address
+      # you name. Host firewalls such as ufw or firewalld zones do NOT
+      # filter Docker-published ports: Docker's own iptables rules come
+      # first. To allow only Atlas, filter in the DOCKER-USER chain or on
+      # the network firewall. Behind Docker's userland proxy (rootless
+      # Docker, or IPv6 to a container without IPv6) every client seems to
+      # come from one gateway address; the right token still always works.
+      - "${ATLAS_EXPORTER_BIND:?set ATLAS_EXPORTER_BIND to this host's address that Atlas reaches}:8486:8486"
+    environment:
+      ATLAS_EXPORTER_LISTEN: ":8486"
+      ATLAS_EXPORTER_TOKEN_FILE: /run/secrets/atlas_exporter_token
+      ATLAS_EXPORTER_DATA_DIR: /data
+      # The Docker socket mounted below. For defense in depth, point this at
+      # a read-only socket proxy instead, on a private network of this host
+      # only; plain http also needs ATLAS_EXPORTER_DOCKER_ALLOW_HTTP: "1"
+      # (never across a LAN). Then drop the socket mount and group_add.
+      ATLAS_EXPORTER_DOCKER: unix:///var/run/docker.sock
+      # ATLAS_EXPORTER_DOCKER: http://socket-proxy:2375
+      # ATLAS_EXPORTER_DOCKER_ALLOW_HTTP: "1"
+      # Your own certificate instead of the generated one (both or neither;
+      # the key must be readable by its owner only):
+      # ATLAS_EXPORTER_TLS_CERT: /run/secrets/atlas_exporter_cert
+      # ATLAS_EXPORTER_TLS_KEY: /run/secrets/atlas_exporter_key
+      GOMEMLIMIT: 48MiB
+    secrets:
+      - atlas_exporter_token
+    volumes:
+      # ":ro" stops the container from replacing or deleting the socket
+      # file; it does NOT restrict the Docker API. Anything that can talk to
+      # this socket can control Docker, which is root on this host. The
+      # safety is that only this binary talks to it, and it only ever lists
+      # containers.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - exporter-data:/data
+
+secrets:
+  atlas_exporter_token:
+    file: ./secrets/atlas_exporter_token
+
+volumes:
+  exporter-data: {}

@@ -1,0 +1,44 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Map</h1></div></header>
+{{with .Data.Example}}
+<section aria-labelledby="example-map">
+  <h2 id="example-map">{{if .Fixture}}Offline Proxmox example{{else}}Proxmox node preview{{end}}</h2>
+  <p>{{.Source}}.{{if .Fixture}} Fictional inventory, not your Proxmox cluster. No provider is contacted.{{end}}</p>
+  {{range .Nodes}}<h3>{{.Alias}}</h3>
+  <ul>{{range .Guests}}
+    <li>{{.Alias}}: {{if .Template}}template (not a runnable guest){{else}}process {{.Process}}{{end}}{{with .Lock}}, locked ({{.}}){{end}}</li>
+  {{end}}</ul>{{end}}
+  {{with .Unplaced}}<h3>Selected but not listed</h3>
+  <ul>{{range .}}<li>{{.Alias}}: placement unknown</li>{{end}}</ul>{{end}}
+  <p>Process state comes from Proxmox. It is not service health.</p>
+  <h3>Links</h3>
+  <ul>{{range .Links}}<li>{{.From}} {{.Rel}} {{.To}}: <strong>{{.Basis}}</strong>{{if eq .Basis "declared"}} (defined by a person, not discovered){{else}} (listed by the node read){{end}}</li>{{end}}</ul>
+  <h3>Reboot-impact preview: {{.Target}}</h3>
+  <p>A reboot is modeled as a temporary stop. This preview does not reboot anything, verify recovery, or predict failover. Recovery: {{.Recovery}}.</p>
+  {{if .Stale}}<p>This read is stale. Every effect below is uncertain.</p>{{end}}
+  {{if .Incomplete}}<p>This result is incomplete. It cannot establish that unlisted items are unaffected.</p>{{end}}
+  <ul>{{range .Effects}}<li>{{.Alias}}: modeled {{.Effect}}{{if .Via}} via {{.Via}}{{end}}{{if .Uncertain}} (uncertain{{with .Why}}: {{.}}{{end}}){{end}}</li>{{end}}</ul>
+  <h3>Export</h3>
+  <p>Share-safe: on. The file shows export references, kinds and links only, with no names or addresses. It is sanitized, not anonymous. Private export isn't available for this example.</p>
+  <p><a href="/map/example.svg" download>Download share-safe SVG</a></p>
+  <h3>Coverage</h3>
+  <ul>{{range .Gaps}}<li>{{.}}</li>{{end}}</ul>
+</section>
+{{else}}{{with .Data.Graph}}{{if .HasSources}}
+{{template "coverage" .}}
+<section class="card" aria-labelledby="links">
+  <h2 id="links">Links</h2>
+  {{if not .StoreOpen}}<p class="muted">Unknown: the graph store is not open.</p>
+  {{else if not .Links}}<p class="muted">{{if .Unknown}}Unknown until a source is read.{{else}}The sources read so far show no links.{{end}}</p>
+  {{else}}
+  <ul>{{range .Links}}<li>{{.From}} {{.Rel}} {{.To}}: {{.Confidence}}{{if .Stale}} <span class="chip unknown">stale: unknown now</span>{{end}}</li>{{end}}</ul>
+  {{with .More}}<p class="muted small">{{.}} more are not listed here.</p>{{end}}
+  {{end}}
+</section>
+<p><a href="/map?preview=example">Open an offline example</a></p>
+{{else}}
+<p class="empty">No sources are set up yet.</p>
+<p><a href="/map?preview=example">Open an offline example</a></p>
+{{end}}{{end}}
+{{end}}
+{{end}}

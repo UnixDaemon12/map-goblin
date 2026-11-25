@@ -1,0 +1,30 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Account</h1></div></header>
+<div class="grid">
+<section class="card">
+  <h2>Change password</h2>
+  {{if .Lockdown}}
+  <p class="muted">Password changes are turned off in the web UI on this install (lockdown). Use <code>atlas passwd</code> on the server instead.</p>
+  {{else}}
+  <form method="post" action="/account/password">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="current">Current password</label>
+    <input id="current" name="current" type="password" autocomplete="current-password" required maxlength="1024">
+    <label for="new">New password <span class="muted">(at least 12 characters)</span></label>
+    <input id="new" name="new" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <label for="confirm">New password again</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <button type="submit">Change password</button>
+  </form>
+  <p class="muted small">Changing it signs out every other browser.</p>
+  {{end}}
+</section>
+<section class="card">
+  <h2>Sign out</h2>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="ghost">Sign out of this browser</button>
+  </form>
+</section>
+</div>
+{{end}}

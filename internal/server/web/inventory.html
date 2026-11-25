@@ -1,0 +1,26 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Inventory</h1></div></header>
+{{with .Data}}{{if .HasSources}}
+{{template "coverage" .}}
+<section class="card" aria-labelledby="things">
+  <h2 id="things">Things{{if .StoreOpen}} ({{.Total}}){{end}}</h2>
+  {{if not .StoreOpen}}<p class="muted">Unknown: the graph store is not open.</p>
+  {{else if not .Things}}<p class="muted">{{if .Unknown}}Unknown until a source is read.{{else}}The sources read so far show nothing.{{end}}</p>
+  {{else}}
+  <table>
+    <thead><tr><th>Kind</th><th>Name</th><th>Status</th><th>State</th><th>Last seen</th><th>Sources</th></tr></thead>
+    <tbody>
+    {{range .Things}}<tr><td>{{.Kind}}</td><td>{{.Label}}</td><td>{{.Status}}</td><td><span class="chip {{.StateClass}}">{{.State}}</span></td><td>{{.Seen}}</td><td>{{.Sources}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{with .More}}<p class="muted small">{{.}} more are not listed here.</p>{{end}}
+  {{end}}
+  <p class="muted small">Stale means the last read could not see it: its state now is unknown.</p>
+</section>
+{{else}}
+<p class="empty">Everything Atlas finds will be listed here, by kind, source and network. No sources are set up yet. <a href="/sources">Add a source</a>.</p>
+{{end}}{{else}}
+<p class="empty">Everything Atlas finds will be listed here, by kind, source and network. No sources are set up yet.</p>
+{{end}}
+{{end}}

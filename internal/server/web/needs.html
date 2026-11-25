@@ -1,0 +1,48 @@
+{{define "content"}}
+<header class="pagehead"><div><h1>Needs you</h1><p class="muted">What Atlas cannot settle by itself.</p></div></header>
+{{with .Data}}
+{{if not .StoreOpen}}<p class="banner unknown">The graph store is not open, so the store's own conditions are unknown. Atlas's log says why.</p>{{end}}
+{{if .ClockAnswer}}
+<section class="card" aria-labelledby="clock">
+  <h2 id="clock">The clock jumped forward</h2>
+  <p>Atlas holds every read until you accept the new time. Check the machine's clock first: accepting a wrong time ages every item early.</p>
+  <form method="post" action="/needs/accept-clock">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <label for="clockpw">Your Atlas password</label>
+    <input id="clockpw" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Accept the new time</button>
+  </form>
+</section>
+{{end}}
+{{if not .Rows}}{{if not .Merges}}<p class="empty">{{if .Collecting}}Nothing needs you right now.{{else}}Unknown: the collector is not running. Atlas's log says why.{{end}}</p>{{end}}{{else}}
+<section class="card" aria-labelledby="items">
+  <h2 id="items">Items</h2>
+  <ul class="needs">{{range .Rows}}
+    <li><span class="chip {{if eq .Level "blocking"}}fail{{else}}warn{{end}}">{{.Level}}</span> <code>{{.Code}}</code>{{with .Source}} · <a href="/source?id={{.}}">{{.}}</a>{{end}}{{with .Scope}} · <code>{{.}}</code>{{end}}
+      <br>{{.Text}}{{with .Counts}} ({{.}}){{end}}{{with .Since}} <span class="muted small">since {{.}}</span>{{end}}
+      {{with .Detail}}<ul>{{range .}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+      <form method="post" action="/needs/acknowledge" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="key" value="{{.Key}}"><button type="submit" class="ghost">Acknowledge</button></form>
+      {{if .AcceptDrop}}<form method="post" action="/needs/accept-drop" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="key" value="{{.Key}}"><button type="submit" class="ghost">It reads less on purpose: let the rest go</button></form>{{end}}
+    </li>{{end}}
+  </ul>
+</section>
+{{end}}
+{{with .Merges}}
+<section class="card" aria-labelledby="merges">
+  <h2 id="merges">These may be one machine</h2>
+  <p class="muted">A Docker engine and a Proxmox guest that look alike. Atlas never joins them by itself.</p>
+  <ul>{{range .}}<li>Docker engine <strong>{{.Engine}}</strong> looks like <strong>{{.Guest}}</strong>{{with .Node}} on {{.}}{{end}} (same {{.Reasons}}){{if .Weak}} <span class="muted small">(a name only: weak)</span>{{end}}. Same machine?
+    <form method="post" action="/needs/merge" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost">Yes, one machine</button></form>
+    <form method="post" action="/needs/keep-apart" class="inline"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="ghost">No, keep apart</button></form>
+  </li>{{end}}</ul>
+</section>
+{{end}}
+{{with .Acked}}
+<section class="card" aria-labelledby="acked">
+  <h2 id="acked">Acknowledged</h2>
+  <p class="muted small">Still true, but you have seen them. They show again if raised again.</p>
+  <ul>{{range .}}<li><code>{{.Code}}</code>{{with .Source}} · {{.}}{{end}}{{with .Scope}} · <code>{{.}}</code>{{end}}: {{.Text}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}
+{{end}}

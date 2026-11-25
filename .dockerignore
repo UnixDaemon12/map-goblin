@@ -1,0 +1,9 @@
+# Only what the image build needs enters the build context, so local
+# secrets, builds and notes never do.
+*
+!go.mod
+!go.sum
+!vendor
+!cmd
+!internal
+!LICENSE

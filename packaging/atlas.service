@@ -1,0 +1,68 @@
+# Atlas as a systemd service. install.sh puts this in
+# /etc/systemd/system/atlas.service; settings live in /etc/atlas/atlas.env.
+# install.sh also writes atlas.service.d/10-credentials.conf beside it on
+# every run. Where systemd can hand Atlas encrypted credentials, it has one
+# LoadCredentialEncrypted= line per key in /etc/atlas/credentials
+# (master_key, and read_token with --read-token), which systemd decrypts at
+# start into a folder only this service can read ($CREDENTIALS_DIRECTORY),
+# and ATLAS_MASTER_KEY_FILE=%d/master_key. Elsewhere it has
+# ATLAS_MASTER_KEY_FILE naming the file in /etc/atlas/secrets.
+[Unit]
+Description=Atlas: maps what runs where in your homelab (read-only)
+Documentation=https://github.com/UnixDaemon12/atlas
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=atlas
+Group=atlas
+EnvironmentFile=/etc/atlas/atlas.env
+Environment=ATLAS_DATA_DIR=/var/lib/atlas
+Environment=GOMEMLIMIT=200MiB
+ExecStart=/usr/local/bin/atlas serve
+Restart=on-failure
+RestartSec=5s
+# Time for open requests to finish on stop.
+TimeoutStopSec=15s
+
+# Atlas only needs its data directory and the network. ProtectSystem=strict
+# leaves /etc readable, so the settings file (and, where systemd cannot
+# hand Atlas encrypted credentials, the key files in /etc/atlas/secrets:
+# master_key, and read_token with --read-token) can be read but not
+# changed.
+StateDirectory=atlas
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# A refused system call fails instead of killing Atlas.
+SystemCallErrorNumber=EPERM
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

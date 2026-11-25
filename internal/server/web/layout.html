@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}} · Atlas</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+</head>
+<body>
+{{if .CSRF}}
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="24" height="24"><span>Atlas</span></a>
+    <nav aria-label="Main">
+      <a href="/" {{if eq .Nav "overview"}}aria-current="page"{{end}}>Overview</a>
+      <a href="/inventory" {{if eq .Nav "inventory"}}aria-current="page"{{end}}>Inventory</a>
+      <a href="/impact" {{if eq .Nav "impact"}}aria-current="page"{{end}}>Impact</a>
+      <a href="/map" {{if eq .Nav "map"}}aria-current="page"{{end}}>Map</a>
+      <a href="/changes" {{if eq .Nav "changes"}}aria-current="page"{{end}}>Changes</a>
+      <a href="/sources" {{if eq .Nav "sources"}}aria-current="page"{{end}}>Sources</a>
+      <a href="/needs" {{if eq .Nav "needs"}}aria-current="page"{{end}}>Needs you</a>
+    </nav>
+    <div class="account">
+      <a href="/account" {{if eq .Nav "account"}}aria-current="page"{{end}}>Account</a>
+    </div>
+  </div>
+</header>
+{{if .Insecure}}<p class="banner warn small">Signed in over plain HTTP: anyone on this network can read this session. Use HTTPS when you can.</p>{{end}}
+{{end}}
+<main class="{{if not .CSRF}}narrow{{end}}">
+{{if .Flash}}<p class="banner ok" role="status">{{.Flash}}</p>{{end}}
+{{if .Error}}<p class="banner fail" role="alert">{{.Error}}</p>{{end}}
+{{template "content" .}}
+</main>
+<footer class="{{if not .CSRF}}narrow{{end}}">Atlas{{with .Version}} {{.}}{{end}}. Read-only: it never changes your systems. Free software: <a href="https://github.com/UnixDaemon12/atlas">source code</a> (AGPL-3.0).</footer>
+</body>
+</html>

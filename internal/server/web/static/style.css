@@ -1,0 +1,148 @@
+/* Atlas. Quiet slate surfaces, a teal accent; colour is reserved for status.
+   No scripts. Light and dark follow the system. */
+:root {
+  color-scheme: light dark;
+  --bg: #eef1f5;
+  --panel: #ffffff;
+  --sunk: #f4f6f9;
+  --text: #16202c;
+  --muted: #5b6878;
+  --line: #d9dfe7;
+  --accent: #0b6e77;
+  --accent-ink: #ffffff;
+  --ok: #17803d;      --ok-bg: #e3f4e9;
+  --info: #1f62c4;    --info-bg: #e5eefb;
+  --warn: #9a6200;    --warn-bg: #fcefd6;
+  --fail: #c0261b;    --fail-bg: #fde6e3;
+  --unknown: #677385; --unknown-bg: #e9edf2;
+  --r-lg: 16px;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10161d;
+    --panel: #161e27;
+    --sunk: #121920;
+    --text: #e5ebf2;
+    --muted: #93a1b3;
+    --line: #243040;
+    --accent: #5fd0d8;
+    --accent-ink: #062a2e;
+    --ok: #67d391;      --ok-bg: #14301f;
+    --info: #8db7ff;    --info-bg: #15263d;
+    --warn: #f0bf5e;    --warn-bg: #33270f;
+    --fail: #ff8a80;    --fail-bg: #3a1916;
+    --unknown: #a3afbf; --unknown-bg: #1f2833;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+h1 { font-size: clamp(1.5rem, 1.15rem + 1.4vw, 2rem); line-height: 1.15; letter-spacing: -.022em; font-weight: 680; margin: 0 0 .35rem; text-wrap: balance; }
+h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.005em; margin: 0 0 .2rem; }
+p { margin: .4rem 0; }
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86em; word-break: break-word; }
+.muted { color: var(--muted); }
+.small { font-size: .85em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* top bar: brand, places, account */
+.top {
+  position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px); backdrop-filter: saturate(1.5) blur(12px);
+}
+.bar { max-width: 1120px; margin: 0 auto; padding: .55rem 1.4rem; display: flex; align-items: center; gap: 1.2rem; }
+.brand { display: flex; align-items: center; gap: .5rem; font-weight: 700; letter-spacing: -.01em; color: var(--text); font-size: 1.02rem; }
+.brand:hover { text-decoration: none; }
+nav { display: flex; gap: .1rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+nav::-webkit-scrollbar { display: none; }
+nav a, .account a { color: var(--muted); padding: .36rem .72rem; border-radius: 99px; white-space: nowrap; font-size: .93rem; }
+nav a:hover, .account a:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+nav a[aria-current="page"], .account a[aria-current="page"] { color: var(--text); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.account { display: flex; gap: .1rem; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 1.9rem 1.4rem 0; }
+main.narrow { max-width: 420px; padding-top: 13vh; }
+footer { max-width: 1120px; margin: 3.2rem auto 2rem; padding: 0 1.4rem; color: var(--muted); font-size: .8rem; }
+footer.narrow { max-width: 420px; text-align: center; margin-top: 1.2rem; }
+
+.pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .8rem 2rem; margin-bottom: 1.7rem; }
+.pagehead > div { min-width: 0; flex: 1 1 22rem; }
+
+/* a page with nothing to show yet: one quiet line in a dashed frame */
+.empty {
+  margin: 0; padding: 2.6rem 1.4rem; border: 1px dashed var(--line); border-radius: var(--r-lg);
+  background: var(--sunk); color: var(--muted); text-align: center; text-wrap: balance;
+}
+
+/* status colours: every status class sets --c and --cb */
+.ok { --c: var(--ok); --cb: var(--ok-bg); }
+.info { --c: var(--info); --cb: var(--info-bg); }
+.warn { --c: var(--warn); --cb: var(--warn-bg); }
+.fail { --c: var(--fail); --cb: var(--fail-bg); }
+.unknown { --c: var(--unknown); --cb: var(--unknown-bg); }
+.banner { padding: .7rem .9rem; border-radius: var(--r); background: var(--cb); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); margin: 0 0 1rem; }
+.banner.small { padding: .35rem .6rem; margin: .4rem 0 0; font-size: .88em; }
+.top + .banner { width: calc(100% - 2.8rem); max-width: calc(1120px - 2.8rem); margin: 1rem auto 0; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 1.15rem 1.25rem; margin-bottom: .9rem; }
+.card h2 { margin-bottom: .7rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-items: start; }
+.grid .card { margin-bottom: 0; }
+
+/* forms */
+form label { display: block; margin: .9rem 0 .3rem; font-weight: 600; font-size: .92em; }
+input[type=password], input[type=text], input:not([type]) {
+  width: 100%; padding: .62rem .78rem; border-radius: var(--r); border: 1px solid var(--line); background: var(--sunk); color: var(--text); font: inherit;
+}
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+button {
+  margin-top: 1rem; padding: .62rem 1.15rem; border: 0; border-radius: var(--r); background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 620; cursor: pointer;
+}
+button:hover { filter: brightness(1.07); }
+button.ghost { margin: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: .36rem .85rem; font-weight: 550; }
+.auth h1 { display: flex; align-items: center; gap: .6rem; }
+.auth button { width: 100%; }
+
+/* phones: the places get a row of their own and scroll sideways */
+@media (max-width: 720px) {
+  .bar { flex-wrap: wrap; gap: .25rem .8rem; padding: .5rem 1rem .35rem; }
+  .account { margin-left: auto; }
+  nav { order: 3; flex-basis: calc(100% + 2rem); margin: 0 -1rem; padding: 0 1rem .1rem;
+        -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  main { padding: 1.4rem 1rem 0; }
+  main.narrow { padding-top: 8vh; }
+  footer { padding: 0 1rem; }
+  .top + .banner { width: calc(100% - 2rem); }
+  .pagehead { align-items: flex-start; margin-bottom: 1.3rem; }
+  .empty { padding: 2rem 1.1rem; }
+}
+
+/* tables, chips and the source forms */
+table { width: 100%; border-collapse: collapse; font-size: .92em; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.card table { margin-top: .4rem; }
+.chip { display: inline-block; padding: .05rem .5rem; border-radius: 99px; font-size: .82em; background: var(--cb, var(--unknown-bg)); color: var(--c, var(--unknown)); }
+pre { background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r); padding: .7rem .8rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+textarea { width: 100%; padding: .62rem .78rem; border-radius: var(--r); border: 1px solid var(--line); background: var(--sunk); color: var(--text); font: .86em ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+form label input[type=checkbox], form label input[type=radio] { margin-right: .4rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; }
+.actions form { margin: 0; }
+.actions button { margin-top: 0; }
+form.inline { display: inline; }
+form.inline button { margin: .3rem 0 0; }
+ul.needs li { margin-bottom: .8rem; }
+button.danger { background: var(--fail); color: var(--panel); }
+a.buttonlink { display: inline-block; padding: .5rem 1rem; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+a.buttonlink:hover { text-decoration: none; filter: brightness(1.07); }
+@media (max-width: 720px) { table { display: block; overflow-x: auto; } }

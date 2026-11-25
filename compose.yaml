@@ -1,0 +1,112 @@
+# Example deployment. Atlas has no sources yet: for now you get sign-in and
+# empty pages. Its master key, which will seal what you save in the web UI,
+# is made on first start in the atlas-keys volume.
+#
+#   docker compose up -d --build
+#   docker compose exec atlas /atlas setup-code   # the one-time setup code
+#
+# The setup code is kept in /data/setup-code (mode 0600), never in the log,
+# and a new one replaces it 60 minutes after it was written.
+#
+# Signing in needs HTTPS through your reverse proxy (ATLAS_TRUSTED_PROXIES
+# below), or ATLAS_ALLOW_HTTP on a network you trust: through Docker's port
+# mapping the browser does not count as this machine.
+#
+# Secrets go in files under secrets/, one value per file, never in this
+# file. Make the folder and each file with umask 077, so no one else can
+# read them even for a moment, then give each file to the container's user
+# (uid 65532):
+#   (umask 077; mkdir -p secrets)
+#   sudo chown 65532 secrets/* && sudo chmod 0400 secrets/*
+
+services:
+  atlas:
+    build: .
+    image: atlas:local
+    restart: unless-stopped
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Always set limits (product rule).
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    # Time for open requests to finish on stop.
+    stop_grace_period: 15s
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    ports:
+      # Bind to localhost and publish through your reverse proxy with TLS.
+      - "127.0.0.1:8485:8485"
+    environment:
+      # Optional: turns on /metrics for Uptime Goblin or Prometheus (bearer token,
+      # 24+ characters, 8+ of them different). Make it once (a file that
+      # holds nothing stops the start, for example when openssl is missing):
+      #   (umask 077; openssl rand -hex 32 > secrets/atlas_read_token)
+      # then uncomment this line and atlas_read_token in both secrets: lists.
+      # The token is taken only over HTTPS (through the proxy below) or with
+      # ATLAS_ALLOW_HTTP, which sends it in clear: a scraper in another
+      # container is not "this machine". Never put the token itself in this
+      # file (ATLAS_READ_TOKEN works, with a warning: docker inspect shows it).
+      # ATLAS_READ_TOKEN_FILE: /run/secrets/atlas_read_token
+      # The reverse proxy's address as Atlas sees it, so X-Forwarded-Proto/For
+      # are believed. Name that one address, not a whole range: every address
+      # listed can claim to be any client. (For a proxy on this host it is the
+      # network's gateway: docker network inspect.) The proxy must pass Host
+      # with the port the browser used, X-Forwarded-Proto and
+      # X-Forwarded-For; with nginx:
+      #   proxy_set_header Host $http_host;
+      #   proxy_set_header X-Forwarded-Proto $scheme;
+      #   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      # ($http_host keeps the port; $host drops it, so behind nginx on a
+      # port other than 443 every form, sign-in included, would be
+      # refused.) Caddy and Traefik pass all three by default; Nginx Proxy
+      # Manager's defaults use $host, so they work on port 443 only.
+      ATLAS_TRUSTED_PROXIES: 192.0.2.10
+      # Times on the pages and in the log use this time zone (the image
+      # carries tzdata).
+      TZ: Etc/UTC
+      # off, error, warning (or warn), info, debug or trace; anything else
+      # stops the start. Every level is redacted; trace adds a line per
+      # request.
+      ATLAS_LOG_LEVEL: info
+      # Go's memory target, under mem_limit, so Atlas frees memory before
+      # the container limit is reached.
+      GOMEMLIMIT: 100MiB
+      # ATLAS_ALLOW_HTTP: "1"      # only on a trusted network without TLS
+      # ATLAS_UI_LOCKDOWN: "1"     # password changes only via `atlas passwd`
+      # Browser sessions end after this long unused, and this long after
+      # sign-in (defaults 7d and 30d; 30m, 12h and 7d forms).
+      # ATLAS_SESSION_IDLE: 12h
+      # ATLAS_SESSION_MAX_AGE: 7d
+      # The master key: by default /keys/master.key in the atlas-keys volume.
+      # To keep it as a Docker secret instead, make it once
+      #   (umask 077; head -c 32 /dev/urandom | base64 > secrets/atlas_master_key)
+      #   sudo chown 65532 secrets/atlas_master_key && sudo chmod 0400 secrets/atlas_master_key
+      # then uncomment this line and atlas_master_key in both secrets: lists.
+      # Atlas refuses a key file other users, or a group Atlas is not in,
+      # can read or write, and one inside /data; one only its owner and
+      # Atlas's group can reach (for example 0400, 0440 or 0640) is
+      # accepted.
+      # Never replace a key in use: the settings saved with it would be lost.
+      # ATLAS_MASTER_KEY_FILE: /run/secrets/atlas_master_key
+    # secrets:
+    #   - atlas_read_token
+    #   - atlas_master_key
+    volumes:
+      - atlas-data:/data
+      # Apart from atlas-data, so a backup of the data never holds the key
+      # that decrypts its saved settings.
+      - atlas-keys:/keys
+
+# secrets:
+#   atlas_read_token:
+#     file: ./secrets/atlas_read_token
+#   atlas_master_key:
+#     file: ./secrets/atlas_master_key
+
+volumes:
+  atlas-data: {}
+  atlas-keys: {}

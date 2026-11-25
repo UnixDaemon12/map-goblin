@@ -1,0 +1,111 @@
+{{define "content"}}
+{{with .Data}}
+<header class="pagehead"><div><h1>{{.Row.ID}}</h1>
+  <p>{{template "sourcehead" .Row}} {{.Row.Type}} ({{.Row.Transport}}) <code>{{.Row.Address}}</code>{{with .Row.Label}} · {{.}}{{end}}{{if .Row.Env}} · managed by environment{{end}}</p></div>
+  <div><a href="/sources">All sources</a></div></header>
+<div class="grid">
+<section class="card" aria-labelledby="state">
+  <h2 id="state">Reading</h2>
+  <p>Last good read: {{if .Row.LastGood}}{{.Row.LastGood}}{{else}}<span class="muted">never</span>{{end}}</p>
+  <p>Items (live, stale, missing): {{if .Row.CountsKnown}}{{.Row.Live}}, {{.Row.Stale}}, {{.Row.Missing}}{{else}}<span class="muted">unknown</span>{{end}}</p>
+  {{if .Parked}}<p class="banner fail">Stopped until you act: {{.ParkedText}} Fix the cause, then retry. <span class="muted small">({{.Parked}})</span></p>{{end}}
+  {{if not .Collecting}}<p class="banner unknown">The collector is not running, so nothing is read. Atlas's log says why.</p>{{end}}
+  <p>Secrets: {{template "secrets" .Row.Secrets}}</p>
+  {{with .Identity.Name}}<p>Identity: <code>{{.}}</code></p>{{end}}
+  {{if not .Row.Removed}}
+  <div class="actions">
+    <form method="post" action="/sources/enable"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Row.ID}}">
+      {{if .Row.Enabled}}<input type="hidden" name="on" value="0"><button type="submit" class="ghost">Pause</button>{{else}}<input type="hidden" name="on" value="1"><button type="submit" class="ghost">Resume</button>{{end}}</form>
+    <form method="post" action="/sources/read-now"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Row.ID}}"><button type="submit" class="ghost">Read now</button></form>
+    {{if .Parked}}<form method="post" action="/sources/retry"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Row.ID}}"><button type="submit" class="ghost">Retry</button></form>{{end}}
+  </div>
+  {{end}}
+</section>
+{{if .PendingIdentity}}
+<section class="card" aria-labelledby="identity">
+  <h2 id="identity">Another system answers at this address</h2>
+  <p>Its identity is not the one first read here, so Atlas stopped reading it. Is it the same machine, reinstalled?</p>
+  <form method="post" action="/sources/identity">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Row.ID}}">
+    <label><input type="radio" name="answer" value="same" required> Same machine: record the new identity and read it</label>
+    <label><input type="radio" name="answer" value="different"> Different machine: remove this source and add the new one</label>
+    <label for="idpw">Your Atlas password</label>
+    <input id="idpw" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Answer</button>
+  </form>
+</section>
+{{end}}
+{{with .AuthorizedKeys}}
+<section class="card" aria-labelledby="authkeys">
+  <h2 id="authkeys">The line for the host</h2>
+  <p>Put this one line in the SSH user's <code>~/.ssh/authorized_keys</code> on the host. The key can run only Atlas's fixed read-only command.</p>
+  <pre><code>{{.}}</code></pre>
+  <form method="post" action="/sources/ssh-key">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$.Data.Row.ID}}">
+    <label for="keypw">Your Atlas password <span class="muted">(to make a new key; the old one stops working here)</span></label>
+    <input id="keypw" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit" class="ghost">Make a new key</button>
+  </form>
+</section>
+{{end}}
+</div>
+{{template "testresult" .Test}}
+<section class="card" aria-labelledby="cover">
+  <h2 id="cover">Coverage</h2>
+  {{if not .Coverage}}<p class="muted">No scope is known yet: what this source holds is unknown.</p>{{else}}
+  <table>
+    <thead><tr><th>Scope</th><th>Node</th><th>Items</th><th>Last good read</th><th>Last complete read</th><th>Stale since</th><th>Not read</th></tr></thead>
+    <tbody>{{range .Coverage}}<tr><td><code>{{.Scope}}</code></td><td>{{.Node}}</td><td>{{if .ItemsKnown}}{{.Items}}{{else}}<span class="muted">unknown</span>{{end}}</td><td>{{.LastOK}}</td><td>{{.Complete}}</td><td>{{.StaleSince}}</td><td>{{range .NotRead}}{{.}}<br>{{end}}</td></tr>{{end}}</tbody>
+  </table>{{end}}
+</section>
+<section class="card" aria-labelledby="codes">
+  <h2 id="codes">Needs you and notes</h2>
+  {{if not .Codes}}<p class="muted">{{if .HasStatus}}Nothing.{{else}}Unknown until the collector reads this source.{{end}}</p>{{else}}
+  <ul>{{range .Codes}}<li><span class="chip {{if eq .Level "blocking"}}fail{{else if eq .Level "needs"}}warn{{else}}info{{end}}">{{.Level}}</span> <code>{{.Code}}</code>{{with .Scope}} on <code>{{.}}</code>{{end}}: {{.Text}}{{with .Counts}} ({{.}}){{end}} <span class="muted small">since {{.Since}}</span>
+    {{with .Detail}}<ul>{{range .}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+    {{if and .Detail (eq .Code "proxmox.excess-privilege")}}<p class="muted small">On a node, as root: <code>pveum acl list</code> shows which role grants each on that path; remove it with <code>pveum acl delete &lt;path&gt; --tokens '{{with $.Data.Form.User}}{{.}}{{else}}user@realm!name{{end}}' --roles &lt;role&gt;</code>. A token made with <code>--privsep 0</code> holds all of its user's privileges: make a new one with <code>--privsep 1</code>. Then retry.</p>{{end}}</li>{{end}}</ul>{{end}}
+</section>
+{{with .RunsOn}}
+<section class="card" aria-labelledby="runson">
+  <h2 id="runson">Runs on</h2>
+  <p>If this Docker engine runs in a Proxmox guest, say which: Atlas then shows them as one machine. Atlas never joins them by itself.</p>
+  <form method="post" action="/needs/runs-on">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$.Data.Row.ID}}">
+    <input type="hidden" name="engine" value="{{.Engine}}">
+    <label for="guest">Guest</label>
+    <select id="guest" name="guest" required>{{range .Guests}}<option value="{{.Key}}">{{.Label}}</option>{{end}}</select>
+    <button type="submit" class="ghost">It runs there</button>
+  </form>
+</section>
+{{end}}
+<section class="card" aria-labelledby="outcomes">
+  <h2 id="outcomes">Last reads</h2>
+  {{if not .Outcomes}}<p class="muted">None yet.</p>{{else}}
+  <table>
+    <thead><tr><th>When</th><th>Scope</th><th>Outcome</th><th>Reason</th><th>Things</th><th>Refused</th><th>Took</th></tr></thead>
+    <tbody>{{range .Outcomes}}<tr><td>{{.When}}</td><td><code>{{.Scope}}</code></td><td>{{.Kind}}</td><td>{{.Reason}}</td><td>{{.Facets}}</td><td>{{.Refused}}</td><td>{{.Took}}</td></tr>{{end}}</tbody>
+  </table>{{end}}
+</section>
+{{if not .Row.Removed}}
+<div class="grid">
+<section class="card" aria-labelledby="edit">
+  <h2 id="edit">Settings</h2>
+  {{template "sourceform" (formCtx $.CSRF .Form)}}
+</section>
+<section class="card" aria-labelledby="remove">
+  <h2 id="remove">Remove</h2>
+  <p>Atlas stops reading it and drops its credentials. What it found goes stale, then away. Its number is never reused.</p>
+  <form method="post" action="/sources/remove">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Row.ID}}">
+    <label for="rmpw">Your Atlas password</label>
+    <input id="rmpw" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit" class="danger">Remove {{.Row.ID}}</button>
+  </form>
+</section>
+</div>
+{{end}}
+{{else}}
+<header class="pagehead"><div><h1>Source</h1></div></header>
+<p class="empty">Sources are unavailable: set ATLAS_MASTER_KEY_FILE first.</p>
+{{end}}
+{{end}}

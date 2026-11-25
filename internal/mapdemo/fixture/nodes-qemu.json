@@ -1,0 +1,7 @@
+{"data":[
+ {"vmid":101,"name":"app-a","status":"running","pid":4242,"cpu":0.02,"mem":536870912,"maxmem":1073741824,"uptime":86400},
+ {"vmid":102,"name":"app-b","status":"running","pid":4243,"cpu":0.01,"mem":268435456,"maxmem":1073741824,"uptime":3600},
+ {"vmid":103,"name":"spare-c","status":"stopped","cpu":0,"mem":0,"maxmem":1073741824,"uptime":0},
+ {"vmid":104,"name":"backup-d","status":"running","lock":"backup","pid":4244,"cpu":0.3,"mem":134217728,"maxmem":536870912,"uptime":120},
+ {"vmid":9000,"name":"template-e","status":"stopped","template":1,"cpu":0,"mem":0,"maxmem":536870912,"uptime":0}
+]}
